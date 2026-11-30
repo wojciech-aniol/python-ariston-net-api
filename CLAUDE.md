@@ -28,13 +28,15 @@ Tests and lint pass before every commit. CI (`tests.yml`) runs both, pytest on P
 - Keep the public names (classes, methods, properties, enums, constants): the integration
   imports them. A rename or removal needs the user's yes.
 - Every fix comes with a test that fails without it.
-- The version lives only in `pyproject.toml`.
+- The release version is the git tag. `publish.yml` writes it into `pyproject.toml` before the
+  build, so the version in `pyproject.toml` on `main` is not updated.
 - Releases are automatic (`.github/workflows/auto-release.yml`). Each PR merged into `main` that
   changes `ariston_net_api/` gets a patch release; the PR label `patch`, `minor` or `major` always
-  releases with that bump, `no-release` never releases. It bumps `pyproject.toml`, tags without `v`
-  (`0.20.1`), publishes a GitHub release and starts `publish.yml`, which uploads to PyPI by
-  trusted publishing. Never bump the version, tag or release by hand. PR titles become the
-  release notes.
+  releases with that bump, `no-release` never releases. It bumps the last tag, tags the merged
+  commit without `v` (`0.20.1`), publishes a GitHub release and starts `publish.yml`, which uploads
+  to PyPI by trusted publishing. Never tag or release by hand. PR titles become the release notes.
+- The `main` ruleset needs a PR and green `lint`, `pytest (3.13)` and `pytest (3.14)` checks, so
+  nothing (not even the release workflow) pushes to `main` directly.
 - Within an hour the integration's `bump-library.yml` pins the new version, runs its tests and
   releases the integration. If its tests fail, its PR stays open for a fix.
 - `origin` is this repo, `upstream` is fustom: never push there (its push URL is `DISABLED`).
