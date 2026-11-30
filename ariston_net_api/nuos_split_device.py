@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 from .const import (
+    NuosSplitHpState,
     NuosSplitOperativeMode,
     NuosSplitProperties,
     PlantData,
@@ -118,6 +119,36 @@ class AristonNuosSplitDevice(AristonVelisDevice):
     def water_heater_mode_value(self) -> int | None:
         """Get water heater mode value"""
         return self.data.get(NuosSplitProperties.OP_MODE, None)
+
+    @property
+    def hp_state_value(self) -> int | None:
+        """Get heat pump state value"""
+        return self.data.get(NuosSplitProperties.HP_STATE, None)
+
+    @property
+    def hp_state_text(self) -> str | None:
+        """Get heat pump state name, None when missing or unknown"""
+        value = self.hp_state_value
+        if value is None:
+            return None
+        try:
+            return NuosSplitHpState(value).name
+        except ValueError:
+            _LOGGER.debug("Unknown heat pump state value: %s", value)
+            return None
+
+    @property
+    def hp_state_texts(self) -> list[str]:
+        """Get the heat pump state names"""
+        return [state.name for state in NuosSplitHpState]
+
+    @property
+    def is_antileg(self) -> bool | None:
+        """Is anti-legionella cycle running"""
+        text = self.hp_state_text
+        if text is None:
+            return None
+        return text == NuosSplitHpState.ANTILEGIONELLA.name
 
     def set_water_heater_boost(self, boost: bool):
         """Set water heater boost"""
