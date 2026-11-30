@@ -244,6 +244,17 @@ class NuosSplitOperativeMode(WaterHeaterMode):
 
 
 @unique
+class NuosSplitHpState(Enum):
+    """NuosSplit heat pump state enum"""
+
+    LOCKOUT = 0
+    IDLE = 1
+    HEATING = 2
+    ANTILEGIONELLA = 3
+    ANTIFREEZE = 4
+
+
+@unique
 class LydosPlantMode(WaterHeaterMode):
     """Lydos hybrid plant mode enum"""
 

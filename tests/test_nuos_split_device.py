@@ -6,7 +6,12 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from ariston_net_api.ariston_api import AristonAPI
-from ariston_net_api.const import DeviceAttribute, NuosSplitOperativeMode, PlantData
+from ariston_net_api.const import (
+    DeviceAttribute,
+    NuosSplitHpState,
+    NuosSplitOperativeMode,
+    PlantData,
+)
 from ariston_net_api.nuos_split_device import AristonNuosSplitDevice
 
 GATEWAY = "GW0000000001"
@@ -146,3 +151,59 @@ async def test_set_reduced_temperature_without_comfort(
 
     api_method(api, "get_velis_plant_data", is_async).assert_called_once()
     api_method(api, "set_nuos_temperature", is_async).assert_not_called()
+
+
+def test_hp_state_values() -> None:
+    """The codes are the ones of the Ariston web app."""
+    assert {state.name: state.value for state in NuosSplitHpState} == {
+        "LOCKOUT": 0,
+        "IDLE": 1,
+        "HEATING": 2,
+        "ANTILEGIONELLA": 3,
+        "ANTIFREEZE": 4,
+    }
+
+
+@pytest.mark.parametrize("state", list(NuosSplitHpState), ids=lambda s: s.name)
+async def test_hp_state(
+    api: MagicMock, is_async: bool, state: NuosSplitHpState
+) -> None:
+    """A known code gives its value, its name and the cycle flag."""
+    device = make_device(api, {"hpState": state.value})
+
+    await call(device, "update_state", is_async)
+
+    assert device.hp_state_value == state.value
+    assert device.hp_state_text == state.name
+    assert device.is_antileg is (state is NuosSplitHpState.ANTILEGIONELLA)
+
+
+@pytest.mark.parametrize(
+    ("data", "value"),
+    [({}, None), ({"hpState": None}, None), ({"hpState": 99}, 99)],
+    ids=["missing", "null", "unknown"],
+)
+async def test_hp_state_not_known(
+    api: MagicMock, is_async: bool, data: dict[str, Any], value: int | None
+) -> None:
+    """A missing, null or unknown code gives no name and no cycle flag."""
+    device = make_device(api, data)
+
+    await call(device, "update_state", is_async)
+
+    assert device.hp_state_value == value
+    assert device.hp_state_text is None
+    assert device.is_antileg is None
+
+
+def test_hp_state_texts(api: MagicMock) -> None:
+    """All names are listed in code order."""
+    device = make_device(api, {})
+
+    assert device.hp_state_texts == [
+        "LOCKOUT",
+        "IDLE",
+        "HEATING",
+        "ANTILEGIONELLA",
+        "ANTIFREEZE",
+    ]
