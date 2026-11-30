@@ -10,6 +10,7 @@ from ariston_net_api.const import (
     DeviceAttribute,
     NuosSplitHpState,
     NuosSplitOperativeMode,
+    NuosSplitPlantMode,
     PlantData,
 )
 from ariston_net_api.nuos_split_device import AristonNuosSplitDevice
@@ -207,3 +208,9 @@ def test_hp_state_texts(api: MagicMock) -> None:
         "ANTILEGIONELLA",
         "ANTIFREEZE",
     ]
+
+
+def test_plant_mode_values() -> None:
+    """The codes are the ones of the Ariston web app (eSlpPlantMode)."""
+    assert NuosSplitPlantMode(1) is NuosSplitPlantMode.PROGRAM
+    assert NuosSplitPlantMode(2) is NuosSplitPlantMode.MANUAL

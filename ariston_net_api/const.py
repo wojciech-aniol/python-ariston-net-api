@@ -228,8 +228,8 @@ class VelisPlantMode(WaterHeaterMode):
 class NuosSplitPlantMode(Enum):
     """NuosSplit plant mode enum"""
 
-    MANUAL = 1
-    PROGRAM = 2
+    MANUAL = 2
+    PROGRAM = 1
 
 
 @unique
