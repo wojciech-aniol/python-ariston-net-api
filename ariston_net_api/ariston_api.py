@@ -9,6 +9,7 @@ import math
 import re
 import time
 from collections import deque
+from collections.abc import Iterable
 from typing import Any, NoReturn
 from urllib.parse import urlsplit
 
@@ -413,11 +414,20 @@ class AristonAPI:
             return settings
         return {}
 
-    def get_menu_items(self, gw_id: str) -> list[dict[str, Any]]:
-        """Get menu items"""
-        items = self._get(
-            f"{self.__api_url}{ARISTON_MENU_ITEMS}/{gw_id}?menuItems={MenuItemNames.values()}"
+    def __menu_items_url(self, gw_id: str, item_ids: Iterable[int] | None) -> str:
+        """Return the menu items url, for the GALEVO items when item_ids is None"""
+        ids = (
+            MenuItemNames.values()
+            if item_ids is None
+            else ",".join(str(item_id) for item_id in item_ids)
         )
+        return f"{self.__api_url}{ARISTON_MENU_ITEMS}/{gw_id}?menuItems={ids}"
+
+    def get_menu_items(
+        self, gw_id: str, item_ids: Iterable[int] | None = None
+    ) -> list[dict[str, Any]]:
+        """Get menu items"""
+        items = self._get(self.__menu_items_url(gw_id, item_ids))
         if items is not None:
             return items
         return []
@@ -978,11 +988,11 @@ class AristonAPI:
             return med_plant_settings
         return {}
 
-    async def async_get_menu_items(self, gw_id: str) -> list[dict[str, Any]]:
+    async def async_get_menu_items(
+        self, gw_id: str, item_ids: Iterable[int] | None = None
+    ) -> list[dict[str, Any]]:
         """Async get menu items"""
-        items = await self._async_get(
-            f"{self.__api_url}{ARISTON_MENU_ITEMS}/{gw_id}?menuItems={MenuItemNames.values()}"
-        )
+        items = await self._async_get(self.__menu_items_url(gw_id, item_ids))
         if items is not None:
             return items
         return []

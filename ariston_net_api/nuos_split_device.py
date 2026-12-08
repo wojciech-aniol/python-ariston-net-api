@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
+from .ariston_api import AristonAPI
+from .base_device import _menu_item_field
 from .const import (
     NuosSplitHpState,
+    NuosSplitMenuItem,
     NuosSplitOperativeMode,
     NuosSplitProperties,
     PlantData,
+    PropertyType,
     SlpDeviceSettings,
 )
 from .velis_device import AristonVelisDevice
@@ -25,6 +30,14 @@ def _known(temperature: float | None, name: str) -> float:
 
 class AristonNuosSplitDevice(AristonVelisDevice):
     """Class representing a physical device, it's state and properties."""
+
+    def __init__(
+        self,
+        api: AristonAPI,
+        attributes: dict[str, Any],
+    ) -> None:
+        super().__init__(api, attributes)
+        self.menu_items: list[dict[str, Any]] = []
 
     @property
     def plant_data(self) -> PlantData:
@@ -149,6 +162,24 @@ class AristonNuosSplitDevice(AristonVelisDevice):
         if text is None:
             return None
         return text == NuosSplitHpState.ANTILEGIONELLA.name
+
+    @property
+    def power_consumption_value(self) -> float | None:
+        """Get power consumption value, from the menu items"""
+        return _menu_item_field(
+            self.menu_items, NuosSplitMenuItem.POWER_CONSUMPTION, PropertyType.VALUE
+        )
+
+    # Not part of update_state: it is one more request.
+    def update_menu_items(self) -> None:
+        """Update the menu items from the cloud"""
+        self.menu_items = self.api.get_menu_items(self.gw, list(NuosSplitMenuItem))
+
+    async def async_update_menu_items(self) -> None:
+        """Async update the menu items from the cloud"""
+        self.menu_items = await self.api.async_get_menu_items(
+            self.gw, list(NuosSplitMenuItem)
+        )
 
     def set_water_heater_boost(self, boost: bool):
         """Set water heater boost"""

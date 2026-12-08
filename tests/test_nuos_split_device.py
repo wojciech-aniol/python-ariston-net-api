@@ -214,3 +214,53 @@ def test_plant_mode_values() -> None:
     """The codes are the ones of the Ariston web app (eSlpPlantMode)."""
     assert NuosSplitPlantMode(1) is NuosSplitPlantMode.PROGRAM
     assert NuosSplitPlantMode(2) is NuosSplitPlantMode.MANUAL
+
+
+# Menu item 358 as a Nuos Plus S2 sent it.
+POWER_ITEM = {
+    "id": 358,
+    "nodeId": "T_18.5.0",
+    "value": 500.0,
+    "min": 0.0,
+    "max": 65535.0,
+    "unit": "",
+    "error": False,
+}
+
+
+async def test_menu_items_are_a_separate_read(api: MagicMock, is_async: bool) -> None:
+    """Only update_menu_items asks for the power consumption item."""
+    api_method(api, "get_menu_items", is_async).return_value = [POWER_ITEM]
+    device = make_device(api, {})
+
+    await call(device, "update_state", is_async)
+    api_method(api, "get_menu_items", is_async).assert_not_called()
+    assert device.power_consumption_value is None
+
+    await call(device, "update_menu_items", is_async)
+    api_method(api, "get_menu_items", is_async).assert_called_once_with(GATEWAY, [358])
+    assert device.power_consumption_value == 500.0
+
+
+@pytest.mark.parametrize(
+    ("items", "value"),
+    [
+        ([POWER_ITEM | {"value": 0.0}], 0.0),
+        ([POWER_ITEM | {"value": 1800.0}], 1800.0),
+        ([POWER_ITEM | {"error": True}], None),
+        ([POWER_ITEM | {"value": None}], None),
+        ([POWER_ITEM | {"id": 192}], None),
+        ([], None),
+    ],
+    ids=["idle", "boost", "error", "no_value", "other_item", "no_items"],
+)
+async def test_power_consumption_value(
+    api: MagicMock, items: list[dict[str, Any]], value: float | None
+) -> None:
+    """The value is None when the cloud has no good one."""
+    api.async_get_menu_items.return_value = items
+    device = make_device(api, {})
+
+    await device.async_update_menu_items()
+
+    assert device.power_consumption_value == value
