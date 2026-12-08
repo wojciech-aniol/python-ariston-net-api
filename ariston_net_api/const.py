@@ -255,6 +255,14 @@ class NuosSplitHpState(Enum):
 
 
 @unique
+class NuosSplitMenuItem(IntEnum):
+    """NuosSplit menu item enum"""
+
+    # The cloud sends no unit for it.
+    POWER_CONSUMPTION = 358
+
+
+@unique
 class LydosPlantMode(WaterHeaterMode):
     """Lydos hybrid plant mode enum"""
 

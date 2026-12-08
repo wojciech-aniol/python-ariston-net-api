@@ -16,7 +16,11 @@ import pytest
 
 from ariston_net_api import ariston_api
 from ariston_net_api.ariston_api import AristonAPI, ConnectionException
-from ariston_net_api.const import ARISTON_WEB_COOKIE, ARISTON_WEB_USER_AGENT
+from ariston_net_api.const import (
+    ARISTON_WEB_COOKIE,
+    ARISTON_WEB_USER_AGENT,
+    NuosSplitMenuItem,
+)
 
 
 @dataclass
@@ -34,6 +38,7 @@ class FakeCloud:
     def __init__(self) -> None:
         self.answers: list[Answer] = []
         self.calls = 0
+        self.urls: list[str] = []
         # JSON bodies of the API requests.
         self.bodies: list[Any] = []
         # Requests of the web sessions: url, json, all headers and redirects.
@@ -44,6 +49,7 @@ class FakeCloud:
         return self.answers.pop(0)
 
     def request(self, *args: Any, **kwargs: Any) -> SimpleNamespace:
+        self.urls.append(args[1])
         self.bodies.append(kwargs.get("json"))
         return sync_response(self.next_answer())
 
@@ -116,6 +122,7 @@ class FakeSession:
     async def request(self, *args: Any, **kwargs: Any) -> SimpleNamespace:
         # Let other requests start, like a real network wait.
         await asyncio.sleep(0)
+        self.cloud.urls.append(args[1])
         self.cloud.bodies.append(kwargs.get("json"))
         return self.response(self.cloud.next_answer())
 
@@ -676,3 +683,24 @@ async def test_properties_part_refused_raises(
 
     assert error.value.args[0] == status
     assert cloud.calls == 3
+
+
+@pytest.mark.parametrize(
+    ("item_ids", "asked"),
+    [(None, "124,119"), ([NuosSplitMenuItem.POWER_CONSUMPTION], "358")],
+)
+async def test_menu_items_asks_for_the_given_ids(
+    cloud: FakeCloud, is_async: bool, item_ids: list[int] | None, asked: str
+) -> None:
+    """Without IDs the request holds the GALEVO items, as before."""
+    cloud.answers = [Answer(200)]
+    api = AristonAPI("user", "password")
+
+    if is_async:
+        await api.async_get_menu_items(GATEWAY, item_ids)
+    else:
+        api.get_menu_items(GATEWAY, item_ids)
+
+    assert [url.partition("/menuItems/")[2] for url in cloud.urls] == [
+        f"{GATEWAY}?menuItems={asked}"
+    ]

@@ -8,6 +8,7 @@ from datetime import date
 from typing import Any
 
 from .ariston_api import AristonAPI, ConnectionException, error_status
+from .base_device import _menu_item_field
 from .const import (
     ConsumptionProperties,
     ConsumptionTimeInterval,
@@ -35,19 +36,6 @@ _LOGGER = logging.getLogger(__name__)
 
 # Menu request errors that keep the last menu items.
 _MENU_KEPT_ERRORS = frozenset({500, 550})
-# A missing probe reports one of these limit values.
-_MENU_LIMIT_VALUES = frozenset({3276.0, 3276.7, -3276.8, -3277.0})
-
-
-def _has_menu_value(item: dict[str, Any]) -> bool:
-    """Tell if a menu item holds a real value"""
-    value = item.get(PropertyType.VALUE)
-    if item.get("error") or value is None:
-        return False
-    try:
-        return float(value) not in _MENU_LIMIT_VALUES
-    except (TypeError, ValueError):
-        return True
 
 
 class AristonGalevoDevice(AristonDevice):
@@ -665,15 +653,7 @@ class AristonGalevoDevice(AristonDevice):
 
     def _get_menu_item_by_id(self, menu_item_id: int, item_value: str) -> Any:
         """Get menu item attribute, None for a value the device does not have"""
-        item = next(
-            (item for item in self.menu_items if item.get("id") == menu_item_id),
-            None,
-        )
-        if item is None:
-            return None
-        if item_value == PropertyType.VALUE and not _has_menu_value(item):
-            return None
-        return item.get(item_value)
+        return _menu_item_field(self.menu_items, menu_item_id, item_value)
 
     @property
     def elect_cost(self) -> float | None:
